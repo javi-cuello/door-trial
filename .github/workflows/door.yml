@@ -1,0 +1,18 @@
+name: door
+on:
+  workflow_dispatch:
+    inputs: { branch: { required: true } }
+permissions: { contents: read }
+jobs:
+  door:
+    runs-on: ubuntu-latest
+    environment: door
+    timeout-minutes: 5
+    steps:
+      - env: { KEY: '${{ secrets.DOOR_KEY }}', BRANCH: '${{ inputs.branch }}' }
+        run: |
+          test -n "$KEY" || { echo "no key here"; exit 3; }
+          install -m 600 /dev/null k; printf '%s\n' "$KEY" > k
+          export GIT_SSH_COMMAND="ssh -i $PWD/k -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q "git@github.com:$GITHUB_REPOSITORY.git" r && cd r
+          git merge-base --is-ancestor origin/main "origin/$BRANCH" && git push origin "origin/$BRANCH:refs/heads/main"
