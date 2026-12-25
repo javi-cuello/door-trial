@@ -17,11 +17,11 @@ const run = (file) => {
   const tests = count('tests'), pass = count('pass');
   let lines = [];
   if (r.status === 124) lines = ['stopped after 90 seconds'];
-  else if (r.status !== 0) lines = text.split('\n').filter((l) => /^\s*(not ok|location:|error:|expected:|actual:|\w*Error\b)/.test(l)).map((l) => l.trim());
+  else if (r.status !== 0) lines = text.split('\n').filter((l, i, all) => /\|-$/.test(all[i - 1]) || /^\s*(not ok|location:|error:|expected:|actual:|\w*Error\b)/.test(l)).map((l) => l.trim());
   else if (!tests) lines = ['no test ran in this file'];
   else if (pass !== tests) lines = [`${tests - pass} of ${tests} tests were skipped or left to do`];
   if (r.status !== 0 && !lines.length) lines = [`ended with ${r.status}`, ...text.trim().split('\n').slice(-5)];
-  return { file, tests, ms: Date.now() - t, lines: lines.slice(0, 12).map((l) => l.slice(0, 200)), text };
+  return { file, tests, ms: Date.now() - t, lines: lines.slice(0, 12).map((l) => l.slice(0, 400)), text };
 };
 const files = mine.map((f) => { const a = run(f); if (!a.lines.length) return a; console.log(a.text); const b = run(f); return b.lines.length ? b : { ...b, flaked: a.lines }; });
 spawnSync('sudo', ['pkill', '-KILL', '-u', 'piece']);

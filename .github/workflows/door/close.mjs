@@ -30,9 +30,9 @@ function judge() {
   }
   if (!red.length) red.push(...want.filter((f) => !ran.includes(f)).map((f) => `${f} was not run`));
   if (!red.length && (PARTS !== 'success' || !want.length)) red.push(`the parts ended "${PARTS}" with ${want.length} files`);
-  if (red.length) return back('its suite is red', red);
   const v = parse(process.env.VERDICT, null), faults = v?.verdict === 'return' ? v.faults : [];
   const told = faults.flatMap((f) => [`${f.file}:${f.line}  ${f.why}`, `  input ${f.input}`, `  gives ${f.got}, should give ${f.expected}`]);
+  if (red.length) return back('its suite is red', [...red, ...(told.length ? ['', 'the reader, beside it:', ...told] : [])]);
   const once = api(`repos/${R}/issues/${N}/comments?per_page=100`).some((c) => c.user.login === 'github-actions[bot]' && c.body.includes(READ_BACK.trim()));
   if (faults.length && !once) return back('the reader found a fault', told, READ_BACK);
   const made = join(process.env);
