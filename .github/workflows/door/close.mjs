@@ -8,12 +8,12 @@ const gh = (...a) => execFileSync('gh', a, { encoding: 'utf8', maxBuffer: 1e9 })
 const parse = (s, or) => { try { return JSON.parse(s); } catch { return or; } };
 const plain = (s) => String(s).replaceAll('`', "'").slice(0, 400);   // inside a fence: names nobody, renders nothing
 const say = (body) => api(`repos/${R}/issues/${N}/comments`, '-f', `body=${body}\n\n[The door's run](${S}/${R}/actions/runs/${RUN}), on ${HEAD.slice(0, 9)}`);
-const back = (why, lines, sign = '') => {
-  say(`**Not merged: ${why}.** Mend it, push, and put the label \`${MARK}\` back.\n\n\`\`\`text\n${lines.map(plain).join('\n')}\n\`\`\`${sign}`);
+const back = (why, lines) => {
+  say(`**Not merged: ${why}.** Mend it, push, and put the label \`${MARK}\` back.\n\n\`\`\`text\n${lines.map(plain).join('\n')}\n\`\`\``);
   gh('api', '-X', 'DELETE', `repos/${R}/issues/${N}/labels/${MARK}`);
   console.log(`BACK #${N}: ${why}\n${lines.join('\n')}`);
 };
-const READ_BACK = '\n<!-- door: the reader returned this once -->';
+const READ_BACK = 'door/reader';   // a commit status: a session's token can rewrite a comment of the door's, and cannot write a status
 
 function judge() {
   const now = api(`repos/${R}/pulls/${N}`);
@@ -33,8 +33,11 @@ function judge() {
   const v = parse(process.env.VERDICT, null), faults = v?.verdict === 'return' ? v.faults : [];
   const told = faults.flatMap((f) => [`${f.file}:${f.line}  ${f.why}`, `  input ${f.input}`, `  gives ${f.got}, should give ${f.expected}`]);
   if (red.length) return back('its suite is red', [...red, ...(told.length ? ['', 'the reader, beside it:', ...told] : [])]);
-  const once = api(`repos/${R}/issues/${N}/comments?per_page=100`).some((c) => c.user.login === 'github-actions[bot]' && c.body.includes(READ_BACK.trim()));
-  if (faults.length && !once) return back('the reader found a fault', told, READ_BACK);
+  const commits = () => { git('fetch', '-q', 'origin', HEAD); return git('rev-list', `${process.env.MAIN}..${HEAD}`).split('\n'); };
+  if (faults.length && !commits().some((c) => api(`repos/${R}/commits/${c}/statuses`).some((x) => x.context === READ_BACK))) {
+    api(`repos/${R}/statuses/${HEAD}`, '-f', 'state=failure', '-f', `context=${READ_BACK}`, '-f', 'description=returned once by the reader');
+    return back('the reader found a fault', told);
+  }
   const made = join(process.env);
   if (made.sha !== SHA) throw new Error(`joined to ${made.sha}, proven was ${SHA}`);
   // GitHub's own list of its host keys, over TLS; the door's key stays in an agent's memory
