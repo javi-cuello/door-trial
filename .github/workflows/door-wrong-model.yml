@@ -1,7 +1,7 @@
 # The only way to main. Lives on main; a session's token can neither edit nor start it, only ask, by the label `ship`.
 name: door, wrong model
 on:
-  workflow_dispatch:                                                   # the door waking itself while requests wait
+  workflow_dispatch:                       # the door waking itself while requests wait
 # One at a time. GitHub keeps one waiting run and cancels the others: nothing is lost, since a run never carries a
 # request, it takes the oldest marked one, and `close` wakes the door again while any is left.
 concurrency: { group: door, cancel-in-progress: false }

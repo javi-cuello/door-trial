@@ -3,7 +3,9 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, readdirSync } from 'node:fs';
 const [part, of] = process.argv.slice(2).map(Number), sh = (...a) => execFileSync('sudo', a, { stdio: 'inherit' });
-sh('useradd', '-m', 'piece');
+// no -m: the machine's model home folder is huge, and copying it took 25 to 48 seconds
+sh('useradd', '-M', '-d', '/home/piece', 'piece');
+sh('install', '-d', '-o', 'piece', '/home/piece');
 sh('cp', '-r', 'r', '/home/piece/tree');
 sh('chown', '-R', 'piece', '/home/piece/tree');
 const all = readdirSync('r/test').filter((f) => f.endsWith('.test.mjs')).map((f) => `test/${f}`).sort();
