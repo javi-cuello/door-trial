@@ -4,7 +4,7 @@ on:
   repository_dispatch: { types: [ship] }   # what a session sends after the label. Runs main's copy of this file, never a
                                            # branch's. (GitHub blocks pull_request_target on public repositories by default)
   workflow_dispatch:                       # the door waking itself while requests wait
-  schedule: [{ cron: '*/5 * * * *' }]      # when a wake was lost
+  schedule: [{ cron: '17 * * * *' }]      # when a wake was lost
 # One at a time. GitHub keeps one waiting run and cancels the others: nothing is lost, since a run never carries a
 # request, it takes the oldest marked one, and `close` wakes the door again while any is left.
 concurrency: { group: door, cancel-in-progress: false }
