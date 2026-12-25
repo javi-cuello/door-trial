@@ -1,0 +1,85 @@
+# The only way to main. Lives on main; a session's token can neither edit nor start it, only ask, by the label `ship`.
+name: door, wrong model
+on:
+  workflow_dispatch:                                                   # the door waking itself while requests wait
+# One at a time. GitHub keeps one waiting run and cancels the others: nothing is lost, since a run never carries a
+# request, it takes the oldest marked one, and `close` wakes the door again while any is left.
+concurrency: { group: door, cancel-in-progress: false }
+permissions: {}
+env: { MARK: ship-8, WAKE: door-wrong-model.yml, MODEL: claude-no-such-model, CLAUDE_CODE: 2.1.358 }
+jobs:
+  pick:                       # no piece code: git and the API only. No secret, no write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: { contents: read, pull-requests: read }
+    outputs:
+      n: ${{ steps.p.outputs.n }}
+      main: ${{ steps.p.outputs.main }}
+      head: ${{ steps.p.outputs.head }}
+      at: ${{ steps.p.outputs.at }}
+      sha: ${{ steps.p.outputs.sha }}
+      files: ${{ steps.p.outputs.files }}
+      conflict: ${{ steps.p.outputs.conflict }}
+      request: ${{ steps.p.outputs.request }}
+    steps:
+      - &tools
+        run: |
+          git clone -q "https://github.com/$GITHUB_REPOSITORY.git" r
+          git -C r worktree add -q --detach ../main "$GITHUB_WORKFLOW_SHA"
+          mv main/.github/workflows/door door
+      - { id: p, env: { GH_TOKEN: '${{ github.token }}' }, run: node door/pick.mjs }
+  part:                       # RUNS PIECE CODE: no environment, no secret, no right; as a user that cannot touch the runner
+    needs: pick
+    if: needs.pick.outputs.sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3] } }
+    outputs: { p1: '${{ steps.t.outputs.p1 }}', p2: '${{ steps.t.outputs.p2 }}', p3: '${{ steps.t.outputs.p3 }}' }
+    env: &piece
+      MAIN: ${{ needs.pick.outputs.main }}
+      HEAD: ${{ needs.pick.outputs.head }}
+      AT: ${{ needs.pick.outputs.at }}
+      N: ${{ needs.pick.outputs.n }}
+      SHA: ${{ needs.pick.outputs.sha }}
+    steps:
+      - *tools
+      - run: node door/join.mjs
+      - { id: t, run: 'node door/part.mjs ${{ matrix.part }} ${{ strategy.job-total }}' }
+  read:                       # no piece code: the piece is text to read. Holds READER_TOKEN alone, no right on GitHub
+    needs: pick
+    if: needs.pick.outputs.sha != ''
+    runs-on: ubuntu-latest
+    environment: door
+    timeout-minutes: 5
+    outputs: { verdict: '${{ steps.v.outputs.verdict }}' }
+    env: *piece
+    steps:
+      - *tools
+      - run: node door/join.mjs
+      - run: npm install -g --silent "@anthropic-ai/claude-code@$CLAUDE_CODE"
+      - id: v
+        env: { CLAUDE_CODE_OAUTH_TOKEN: '${{ secrets.READER_TOKEN }}', REQUEST: '${{ needs.pick.outputs.request }}' }
+        run: node door/read.mjs
+  close:                      # no piece code: joins again, compares the hash with what was proven, pushes. Holds the key
+    needs: [pick, part, read]
+    if: always() && needs.pick.outputs.n != ''
+    runs-on: ubuntu-latest
+    environment: door
+    timeout-minutes: 3
+    permissions: { contents: read, pull-requests: write, actions: write }
+    env:
+      MAIN: ${{ needs.pick.outputs.main }}
+      HEAD: ${{ needs.pick.outputs.head }}
+      AT: ${{ needs.pick.outputs.at }}
+      N: ${{ needs.pick.outputs.n }}
+      SHA: ${{ needs.pick.outputs.sha }}
+      FILES: ${{ needs.pick.outputs.files }}
+      CONFLICT: ${{ needs.pick.outputs.conflict }}
+      PARTS: ${{ needs.part.result }}
+      P1: ${{ needs.part.outputs.p1 }}
+      P2: ${{ needs.part.outputs.p2 }}
+      P3: ${{ needs.part.outputs.p3 }}
+      VERDICT: ${{ needs.read.outputs.verdict }}
+    steps:
+      - *tools
+      - { env: { KEY: '${{ secrets.DOOR_KEY }}', GH_TOKEN: '${{ github.token }}' }, run: node door/close.mjs }

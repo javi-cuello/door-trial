@@ -1,0 +1,17 @@
+# The owner's way in for the door's own files, which no session's token can push. Takes a branch that sits on main's tip.
+name: by hand
+on: { workflow_dispatch: { inputs: { branch: { required: true } } } }
+concurrency: { group: door, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  carry:
+    runs-on: ubuntu-latest
+    environment: door
+    timeout-minutes: 5
+    steps:
+      - env: { KEY: '${{ secrets.DOOR_KEY }}', BRANCH: '${{ inputs.branch }}' }
+        run: |
+          install -m 600 /dev/null k; printf '%s\n' "$KEY" > k
+          export GIT_SSH_COMMAND="ssh -i $PWD/k -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q "git@github.com:$GITHUB_REPOSITORY.git" r && cd r
+          git merge-base --is-ancestor origin/main "origin/$BRANCH" && git push origin "origin/$BRANCH:refs/heads/main"
